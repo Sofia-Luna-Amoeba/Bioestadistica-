@@ -1,0 +1,827 @@
+---
+title: "Ejercicios Propuestos"
+author: "Sofia Huerta Luna "
+lang: es
+format:
+  html:
+    embed-resources: true
+---
+
+
+```{r}
+#| include: false
+library(tidyverse)
+library(knitr)
+set.seed(123)
+```
+
+## Bernoulli_binomial
+
+### Ejercicios de Bernoulli
+
+::: {#exr-bernoulli-maquina}
+Una máquina produce piezas defectuosas con probabilidad 0.02. Si se define éxito como "pieza defectuosa":
+
+a) ¿Cuál es la probabilidad de obtener una pieza no defectuosa?
+b) Calcule la media y varianza de esta distribución
+c) Si se inspeccionan 10 piezas independientemente, ¿cuál es la probabilidad de encontrar exactamente 2 defectuosas?
+:::
+
+**Solución**
+
+Aquí $X \sim \text{Bernoulli}(0.02)$. Para el inciso c) ya son 10 piezas, entonces se usa la binomial.
+
+```{r}
+p <- 0.02
+
+# a) no defectuosa
+nodef <- 1 - p
+cat("a) probabilidad de no defectuosa:", nodef, "\n")
+
+# b) media y varianza
+med <- p
+vari <- p * (1 - p)
+cat("b) media:", med, " varianza:", vari, "\n")
+
+# c) 2 defectuosas de 10
+prob <- dbinom(2, size = 10, prob = p)
+cat("c) P(X = 2) =", round(prob, 4), "\n")
+```
+
+::: {#exr-examen}
+En un examen de opción múltiple con 4 opciones por pregunta, un estudiante responde al azar:
+
+a) Modele como Bernoulli la respuesta a una pregunta
+b) ¿Cuál es la probabilidad de acertar?
+c) Calcule los parámetros estadísticos
+:::
+
+**Solución**
+
+a) $X=1$ si acierta y $X=0$ si falla, entonces $X \sim \text{Bernoulli}(0.25)$ y $f(x)=0.25^x(0.75)^{1-x}$.
+
+b) Como solo una de las 4 opciones es correcta, la probabilidad de acertar es $1/4 = 0.25$.
+
+c) Parámetros:
+
+```{r}
+p <- 1/4
+med <- p
+vari <- p * (1 - p)
+desv <- sqrt(vari)
+
+cat("media:", med, "\n")
+cat("varianza:", vari, "\n")
+cat("desviacion estandar:", round(desv, 4), "\n")
+```
+
+### Ejercicios de Binomial
+
+::: {#exr-binomial-monedas}
+Se lanza una moneda 15 veces:
+
+a) ¿Cuál es la probabilidad de obtener exactamente 8 caras?
+b) ¿Cuál es la probabilidad de obtener al menos 12 caras?
+c) Calcule la media y desviación estándar
+:::
+
+**Solución**
+
+$X \sim \text{Binomial}(15, 0.5)$. "Al menos 12" quiere decir 12, 13, 14 o 15.
+
+```{r}
+n <- 15
+p <- 0.5
+
+proba <- dbinom(8, n, p)
+probb <- sum(dbinom(12:15, n, p))
+med <- n * p
+desv <- sqrt(n * p * (1 - p))
+
+cat("a) P(X = 8) =", round(proba, 4), "\n")
+cat("b) P(X >= 12) =", round(probb, 4), "\n")
+cat("c) media:", med, " desviacion:", round(desv, 4), "\n")
+
+datos <- data.frame(x = 0:n, prob = dbinom(0:n, n, p))
+ggplot(datos, aes(x = x, y = prob)) +
+  geom_col(fill = "pink", alpha = 0.7) +
+  labs(title = "Lanzamiento de 15 monedas", x = "numero de caras", y = "probabilidad") +
+  theme_minimal()
+```
+
+::: {#exr-binomial-medicamento}
+Un medicamento tiene efectividad del 85%. Se administra a 20 pacientes:
+
+a) ¿Cuál es la probabilidad de que se curen exactamente 18 pacientes?
+b) ¿Cuál es la probabilidad de que se curen entre 15 y 19 pacientes?
+c) ¿Cuántos pacientes se espera que se curen?
+:::
+
+**Solución**
+
+$X \sim \text{Binomial}(20, 0.85)$. En b) tomé el 15 y el 19 incluidos.
+
+```{r}
+n <- 20
+p <- 0.85
+
+proba <- dbinom(18, n, p)
+probb <- sum(dbinom(15:19, n, p))
+esp <- n * p
+
+cat("a) P(X = 18) =", round(proba, 4), "\n")
+cat("b) P(15 <= X <= 19) =", round(probb, 4), "\n")
+cat("c) se espera que se curen", esp, "pacientes\n")
+```
+
+::: {#exr-simulacion_5}
+Demostrar el siguiente teorema y verificarlo mediante simulación.
+
+Sean $X$ y $Y$ dos variables aleatorias independientes con distribución $bin(n, p)$, y $bin(m, p)$, respectivamente. Entonces la variable $X+Y$ tiene distribución $bin(n+m, p)$.
+:::
+
+**Demostración**
+
+Sea $Z = X+Y$. Para que $Z=z$, si $X=k$ entonces $Y$ tiene que ser $z-k$. Como son independientes se multiplican las probabilidades y se suman todos los casos:
+
+$$P(Z=z)=\sum_{k=0}^{z} P(X=k)P(Y=z-k)$$
+
+$$=\sum_{k=0}^{z} \binom{n}{k}p^k(1-p)^{n-k}\binom{m}{z-k}p^{z-k}(1-p)^{m-z+k}$$
+
+Las potencias ya no dependen de $k$, así que salen de la suma:
+
+$$=p^z(1-p)^{n+m-z}\sum_{k=0}^{z}\binom{n}{k}\binom{m}{z-k}$$
+
+Por la identidad de Vandermonde, $\sum_{k=0}^{z}\binom{n}{k}\binom{m}{z-k}=\binom{n+m}{z}$, entonces:
+
+$$P(Z=z)=\binom{n+m}{z}p^z(1-p)^{n+m-z}$$
+
+que es la función de probabilidad de una $bin(n+m, p)$. $\blacksquare$
+
+**Simulación**
+
+```{r}
+n <- 8
+m <- 12
+p <- 0.4
+nsim <- 10000
+
+x <- rbinom(nsim, n, p)
+y <- rbinom(nsim, m, p)
+z <- x + y
+
+tabla <- data.frame(
+  valor = c("media", "varianza"),
+  simulado = c(mean(z), var(z)),
+  teorico = c((n + m) * p, (n + m) * p * (1 - p))
+)
+kable(tabla, digits = 4)
+
+valores <- 0:(n + m)
+datos <- data.frame(
+  x = valores,
+  simulada = as.numeric(table(factor(z, levels = valores))) / nsim,
+  teorica = dbinom(valores, n + m, p)
+)
+
+ggplot(datos, aes(x = x)) +
+  geom_col(aes(y = simulada), fill = "steelblue", alpha = 0.6) +
+  geom_point(aes(y = teorica), color = "pink", size = 2) +
+  labs(title = "Suma de binomiales (barras) vs teorica (puntos)", x = "x + y", y = "probabilidad") +
+  theme_minimal()
+```
+
+Las barras y los puntos casi coinciden, entonces la simulación confirma el teorema.
+
+## Binomial_negativa
+
+## Ejercicios Propuestos
+
+::: {#exr-grafico}
+Implemente una función que tome como parámetros $(r, p, n_{sim})$ y devuelva un gráfico comparativo entre la suma de geométricas y la binomial negativa.
+:::
+
+**Solución**
+
+```{r}
+comparar <- function(r, p, nsim) {
+  # suma de r geometricas
+  suma <- replicate(nsim, sum(rgeom(r, p)))
+  # binomial negativa directa
+  binneg <- rnbinom(nsim, size = r, prob = p)
+
+  datos <- data.frame(
+    valores = c(suma, binneg),
+    metodo = rep(c("suma de geometricas", "binomial negativa"), each = nsim)
+  )
+
+  ggplot(datos, aes(x = valores, fill = metodo)) +
+    geom_bar(position = "dodge", alpha = 0.7) +
+    labs(title = paste("Comparacion con r =", r, "y p =", p),
+         x = "numero de fracasos", y = "frecuencia") +
+    theme_minimal() +
+    theme(legend.position = "bottom")
+}
+
+comparar(r = 4, p = 0.4, nsim = 10000)
+```
+
+::: {#exr-baloncesto}
+Un jugador de baloncesto tiene 70% de efectividad en tiros libres. En una sesión de entrenamiento quiere anotar 8 tiros libres consecutivos exitosos.
+
+a) Modele el problema usando la proposición de suma de geométricas
+b) Calcule el número esperado de tiros fallados
+c) Simule 1000 sesiones de entrenamiento y compare con el valor teórico
+:::
+
+**Solución**
+
+a) Sea $X_i$ el número de fallos antes del acierto $i$, con $X_i \sim geo(0.7)$. Entonces
+
+$$Y = X_1 + X_2 + \cdots + X_8 \sim \text{BinNeg}(8, 0.7)$$
+
+Nota: para usar la proposición se cuentan 8 aciertos en total (uno tras otro, aunque haya fallos en medio). Si fueran 8 seguidos sin ningún fallo sería otro modelo.
+
+b) y c)
+
+```{r}
+r <- 8
+p <- 0.7
+nsim <- 1000
+
+esp <- r * (1 - p) / p
+sesiones <- replicate(nsim, sum(rgeom(r, p)))
+
+cat("fallos esperados (teorico):", round(esp, 4), "\n")
+cat("promedio de fallos simulado:", round(mean(sesiones), 4), "\n")
+cat("varianza teorica:", round(r * (1 - p) / p^2, 4), "\n")
+cat("varianza simulada:", round(var(sesiones), 4), "\n")
+
+ggplot(data.frame(fallos = sesiones), aes(x = fallos)) +
+  geom_bar(fill = "orange", alpha = 0.7) +
+  geom_vline(xintercept = esp, color = "red", linetype = "dashed") +
+  labs(title = "1000 sesiones de entrenamiento", x = "tiros fallados", y = "frecuencia") +
+  theme_minimal()
+```
+
+El promedio simulado queda muy cerca del teórico.
+
+::: {#exr-biotecnologia}
+Un laboratorio está desarrollando un nuevo medicamento. Las pruebas tienen 30% de probabilidad de ser exitosas. Necesitan 4 pruebas exitosas para continuar con la siguiente fase.
+
+a) ¿Cuál es la probabilidad de tener exactamente 12 pruebas fallidas?
+b) ¿Cuál es la probabilidad de necesitar más de 20 pruebas fallidas?
+c) Si el costo de cada prueba es \$10,000, ¿cuál es el costo esperado en pruebas fallidas?
+:::
+
+**Solución**
+
+$X$ = número de pruebas fallidas, $X \sim \text{BinNeg}(4, 0.3)$.
+
+```{r}
+r <- 4
+p <- 0.3
+
+proba <- dnbinom(12, size = r, prob = p)
+probb <- 1 - pnbinom(20, size = r, prob = p)
+esp <- r * (1 - p) / p
+costo <- esp * 10000
+
+cat("a) P(X = 12) =", round(proba, 4), "\n")
+cat("b) P(X > 20) =", round(probb, 4), "\n")
+cat("c) fallos esperados:", round(esp, 4), " costo esperado:", round(costo, 2), "\n")
+```
+
+## Geometricas
+
+## Ejercicios Propuestos
+
+En clase la geométrica cuenta los **fracasos** antes del primer éxito. Como aquí preguntan por lanzamientos o intentos, se usa: intentos $= X + 1$.
+
+::: {#exr-geom_1}
+Se lanza una moneda hasta obtener la primera cara.
+
+a) ¿Cuál es la probabilidad de necesitar exactamente 5 lanzamientos?
+b) ¿Cuál es la probabilidad de necesitar más de 3 lanzamientos?
+c) Calcule la media y varianza del número de lanzamientos.
+:::
+
+**Solución**
+
+```{r}
+p <- 0.5
+
+proba <- dgeom(4, p)       # 5 lanzamientos = 4 fallos
+probb <- 1 - pgeom(2, p)   # mas de 3 lanzamientos = 3 fallos o mas
+med <- 1 / p
+vari <- (1 - p) / p^2
+
+cat("a)", proba, "\n")
+cat("b)", probb, "\n")
+cat("c) media:", med, " varianza:", vari, "\n")
+```
+
+::: {#exr-geom_2}
+Un jugador de básquetbol tiene 70% de probabilidad de anotar un tiro libre.
+
+a) ¿Cuál es la probabilidad de que anote en el tercer intento por primera vez?
+b) ¿Cuántos intentos se espera que necesite para anotar?
+c) ¿Cuál es la probabilidad de necesitar entre 2 y 5 intentos?
+:::
+
+**Solución**
+
+```{r}
+p <- 0.7
+
+proba <- dgeom(2, p)         # 2 fallos y luego anota
+esp <- 1 / p
+probc <- sum(dgeom(1:4, p))  # de 2 a 5 intentos = de 1 a 4 fallos
+
+cat("a)", round(proba, 4), "\n")
+cat("b)", round(esp, 4), "intentos\n")
+cat("c)", round(probc, 4), "\n")
+```
+
+::: {#exr-geom_3}
+Una máquina tiene probabilidad 0.02 de producir una pieza defectuosa.
+
+a) Si se inspeccionan las piezas hasta encontrar la primera defectuosa, ¿cuál es el número esperado de inspecciones?
+b) ¿Cuál es la probabilidad de que la primera pieza defectuosa aparezca después de la pieza número 100?
+c) Demuestre la propiedad de falta de memoria para este problema.
+:::
+
+**Solución**
+
+```{r}
+p <- 0.02
+
+esp <- 1 / p
+probb <- 1 - pgeom(99, p)   # las primeras 100 salen buenas
+
+cat("a)", esp, "inspecciones\n")
+cat("b)", round(probb, 4), "\n")
+```
+
+c) Queremos ver que $P(X \geq s+t \mid X \geq s) = P(X \geq t)$. Como $P(X \geq k) = (0.98)^k$:
+
+$$P(X \geq s+t \mid X \geq s)=\frac{P(X \geq s+t)}{P(X \geq s)}=\frac{0.98^{s+t}}{0.98^{s}}=0.98^{t}=P(X \geq t) \quad \blacksquare$$
+
+O sea que aunque ya hayan salido $s$ piezas buenas, la máquina "no se acuerda". Comprobación con números:
+
+```{r}
+s <- 50
+t <- 30
+
+cond <- (1 - pgeom(s + t - 1, p)) / (1 - pgeom(s - 1, p))
+sola <- 1 - pgeom(t - 1, p)
+
+cat("condicional:", round(cond, 6), "\n")
+cat("sin condicion:", round(sola, 6), "\n")
+```
+
+## hipergeometrica
+
+La **distribución hipergeométrica** se usa cuando se tiene una población de $N$ objetos, de los cuales $K$ son de un tipo (éxito) y $N-K$ de otro, y se toma una muestra de tamaño $n$ **sin reemplazo**. La variable $X$ es el número de éxitos en la muestra.
+
+### Función de probabilidad
+
+$$f(x)=\frac{\binom{K}{x}\binom{N-K}{n-x}}{\binom{N}{n}}$$
+
+para los valores de $x$ con $\max(0, n-N+K) \leq x \leq \min(n, K)$. Se escribe $X \sim \text{hipergeo}(N, K, n)$.
+
+### Características
+
+**Parámetros:** $N$ (tamaño de la población), $K$ (éxitos en la población) y $n$ (tamaño de la muestra).
+
+Media: $$E(X)=n\frac{K}{N}$$
+
+Varianza: $$\text{Var}(X)=n\frac{K}{N}\left(\frac{N-K}{N}\right)\left(\frac{N-n}{N-1}\right)$$
+
+### Ejemplo básico
+
+En un estanque hay 20 ranas y 7 están marcadas. Se capturan 5 sin regresarlas. ¿Cuál es la probabilidad de que 2 estén marcadas?
+
+En R se escribe `dhyper(x, K, N - K, n)`.
+
+```{r}
+total <- 20
+marc <- 7
+mues <- 5
+
+prob <- dhyper(2, marc, total - marc, mues)
+med <- mues * marc / total
+vari <- mues * (marc / total) * ((total - marc) / total) * ((total - mues) / (total - 1))
+
+cat("P(X = 2) =", round(prob, 4), "\n")
+cat("media:", med, "\n")
+cat("varianza:", round(vari, 4), "\n")
+```
+
+### Efecto de los parámetros
+
+**Cambiando K** (N = 50, n = 10)
+
+```{r}
+datos <- expand.grid(x = 0:10, marc = c(10, 25, 40))
+datos$prob <- dhyper(datos$x, datos$marc, 50 - datos$marc, 10)
+
+ggplot(datos, aes(x = x, y = prob, fill = factor(marc))) +
+  geom_col(position = "dodge") +
+  labs(title = "Efecto de K", x = "x", y = "probabilidad", fill = "K") +
+  theme_minimal()
+```
+
+**Cambiando n** (N = 50, K = 20)
+
+```{r}
+datos <- expand.grid(x = 0:20, mues = c(5, 15, 30))
+datos$prob <- dhyper(datos$x, 20, 30, datos$mues)
+
+ggplot(datos, aes(x = x, y = prob, fill = factor(mues))) +
+  geom_col(position = "dodge") +
+  labs(title = "Efecto de n", x = "x", y = "probabilidad", fill = "n") +
+  theme_minimal()
+```
+
+**Cambiando N** (n = 10 y la proporción K/N = 0.4)
+
+```{r}
+datos <- expand.grid(x = 0:10, total = c(20, 50, 500))
+datos$prob <- dhyper(datos$x, 0.4 * datos$total, 0.6 * datos$total, 10)
+
+ggplot(datos, aes(x = x, y = prob, fill = factor(total))) +
+  geom_col(position = "dodge") +
+  labs(title = "Efecto de N", x = "x", y = "probabilidad", fill = "N") +
+  theme_minimal()
+```
+
+Si aumenta $K$ la distribución se mueve a la derecha. Si aumenta $n$ la media también sube. Cuando $N$ es muy grande se parece a la binomial con $p = K/N$.
+
+### Ejemplo con valores simulados
+
+```{r}
+nsim <- 10000
+sim <- rhyper(nsim, marc, total - marc, mues)
+
+tabla <- data.frame(
+  valor = c("media", "varianza"),
+  simulado = c(mean(sim), var(sim)),
+  teorico = c(med, vari)
+)
+kable(tabla, digits = 4)
+
+datos <- data.frame(
+  x = 0:mues,
+  simulada = as.numeric(table(factor(sim, levels = 0:mues))) / nsim,
+  teorica = dhyper(0:mues, marc, total - marc, mues)
+)
+
+ggplot(datos, aes(x = x)) +
+  geom_col(aes(y = simulada), fill = "darkgreen", alpha = 0.6) +
+  geom_point(aes(y = teorica), color = "lightblue", size = 3) +
+  labs(title = "Simulada (barras) vs teorica (puntos)", x = "ranas marcadas", y = "probabilidad") +
+  theme_minimal()
+```
+
+### Teorema Central del Límite
+
+Se toman 1000 muestras de tamaño 40 y se saca la media de cada una. Debe parecerse a una normal con media $\mu$ y varianza $\sigma^2/40$.
+
+```{r}
+medias <- replicate(1000, mean(rhyper(40, marc, total - marc, mues)))
+
+ggplot(data.frame(medias = medias), aes(x = medias)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 25, fill = "lightblue", color = "black") +
+  stat_function(fun = dnorm, args = list(mean = med, sd = sqrt(vari / 40)), color = "red") +
+  labs(title = "TCL en la hipergeometrica", x = "media muestral", y = "densidad") +
+  theme_minimal()
+
+cat("media teorica:", med, " observada:", round(mean(medias), 4), "\n")
+cat("varianza teorica:", round(vari / 40, 4), " observada:", round(var(medias), 4), "\n")
+```
+
+Referencia: Rincón, L. *Introducción a la Probabilidad*.
+
+## poisson
+
+## Ejercicios Propuestos
+
+Se usa $f(x)=\dfrac{e^{-\lambda}\lambda^x}{x!}$, con media y varianza iguales a $\lambda$.
+
+::: {#exr-centro-atencion}
+Un centro de atención telefónica recibe llamadas siguiendo una distribución de Poisson con una tasa promedio de 6 llamadas por minuto.
+
+a) ¿Cuál es la probabilidad de recibir exactamente 4 llamadas en un minuto?
+b) ¿Cuál es la probabilidad de no recibir ninguna llamada en 30 segundos?
+c) ¿Cuál es el número esperado de llamadas en una hora?
+d) ¿Cuál es la probabilidad de recibir entre 8 y 12 llamadas (inclusive) en dos minutos?
+:::
+
+**Solución**
+
+La $\lambda$ cambia según el tiempo: en 30 segundos es 3 y en 2 minutos es 12.
+
+```{r}
+cat("a)", round(dpois(4, 6), 4), "\n")
+cat("b)", round(dpois(0, 3), 4), "\n")
+cat("c)", 6 * 60, "llamadas\n")
+cat("d)", round(sum(dpois(8:12, 12)), 4), "\n")
+```
+
+::: {#exr-linea_prod}
+Una línea de producción tiene en promedio 1.5 defectos por cada 100 productos fabricados.
+
+a) Si se fabrican 500 productos, ¿cuál es la probabilidad de tener exactamente 8 defectos?
+b) ¿Cuál es la probabilidad de tener 10 o más defectos en 500 productos?
+c) ¿Cuántos productos se deben fabricar para que la probabilidad de tener al menos un defecto sea de 0.95?
+d) Si la empresa mejora el proceso y reduce los defectos a 1.2 por cada 100 productos, ¿cuál sería la nueva probabilidad de tener 10 o más defectos en 500 productos?
+:::
+
+**Solución**
+
+En 500 productos $\lambda = 1.5 \times 5 = 7.5$. Para c):
+
+$$1-e^{-0.015n} \geq 0.95 \Rightarrow n \geq \frac{-\ln(0.05)}{0.015}$$
+
+```{r}
+lam <- 7.5
+lamnueva <- 6
+cant <- ceiling(-log(0.05) / 0.015)
+
+cat("a)", round(dpois(8, lam), 4), "\n")
+cat("b)", round(1 - ppois(9, lam), 4), "\n")
+cat("c)", cant, "productos\n")
+cat("d)", round(1 - ppois(9, lamnueva), 4), "\n")
+```
+
+::: {#exr-hospital}
+El servicio de urgencias de un hospital recibe pacientes según un proceso de Poisson con una tasa promedio de 2.5 pacientes por hora durante la noche.
+
+a) ¿Cuál es la probabilidad de que lleguen exactamente 3 pacientes en una hora?
+b) ¿Cuál es la probabilidad de que no llegue ningún paciente en 2 horas consecutivas?
+c) El hospital tiene capacidad para atender 8 pacientes por turno de 4 horas. ¿Cuál es la probabilidad de superar esta capacidad?
+d) ¿Cuál debería ser la capacidad mínima para que la probabilidad de saturación sea menor al 10% en un turno de 4 horas?
+:::
+
+**Solución**
+
+En 2 horas $\lambda = 5$ y en 4 horas $\lambda = 10$.
+
+```{r}
+cat("a)", round(dpois(3, 2.5), 4), "\n")
+cat("b)", round(dpois(0, 5), 4), "\n")
+cat("c)", round(1 - ppois(8, 10), 4), "\n")
+
+capac <- 0:30
+minima <- min(capac[1 - ppois(capac, 10) < 0.10])
+cat("d) capacidad minima:", minima, "pacientes\n")
+```
+
+::: {#exr-tcl_poisson}
+Implementa una verificación completa del Teorema Central del Límite para una distribución Poisson con $\lambda = 7$.
+:::
+
+**Solución**
+
+Se prueba con muestras de tamaño 5, 30 y 100 para ver cómo cambia.
+
+```{r}
+lam <- 7
+tams <- c(5, 30, 100)
+datos <- data.frame()
+tabla <- data.frame()
+
+for (n in tams) {
+  medias <- replicate(5000, mean(rpois(n, lam)))
+  z <- (medias - lam) / sqrt(lam / n)
+  datos <- rbind(datos, data.frame(tam = n, z = z))
+  tabla <- rbind(tabla, data.frame(tam = n, media = mean(medias),
+                                   varianza = var(medias), teorica = lam / n))
+}
+
+kable(tabla, digits = 4)
+
+ggplot(datos, aes(x = z)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "lightblue", color = "black") +
+  stat_function(fun = dnorm, color = "pink") +
+  facet_wrap(~tam) +
+  labs(title = "TCL Poisson con lambda = 7", x = "z", y = "densidad") +
+  theme_minimal()
+
+qqnorm(datos$z[datos$tam == 100])
+qqline(datos$z[datos$tam == 100], col = "red")
+```
+
+Entre más grande es la muestra, más se parece a la normal y la varianza de las medias se hace más chica.
+
+::: {#exr-prop_aditiva}
+Verifica por simulación que si $X_1 \sim \text{Poisson}(3.5)$ y $X_2 \sim \text{Poisson}(2.8)$ son independientes, entonces $X_1 + X_2 \sim \text{Poisson}(6.3)$.
+
+a) Generar 10,000 muestras de cada distribución y calcule su suma
+b) Comparar las estadísticas de la suma con una Poisson(6.3) directa
+c) Extienda la verificación a la suma de 4 variables Poisson independientes
+:::
+
+**Solución**
+
+```{r}
+nsim <- 10000
+
+# a)
+uno <- rpois(nsim, 3.5)
+dos <- rpois(nsim, 2.8)
+suma <- uno + dos
+
+# b)
+direc <- rpois(nsim, 6.3)
+
+tabla <- data.frame(
+  metodo = c("suma", "directa", "teorica"),
+  media = c(mean(suma), mean(direc), 6.3),
+  varianza = c(var(suma), var(direc), 6.3)
+)
+kable(tabla, digits = 4)
+
+datos <- data.frame(
+  valores = c(suma, direc),
+  metodo = rep(c("suma", "directa"), each = nsim)
+)
+ggplot(datos, aes(x = valores, fill = metodo)) +
+  geom_bar(position = "dodge") +
+  labs(title = "Suma vs Poisson(6.3)", x = "valor", y = "frecuencia") +
+  theme_minimal()
+```
+
+c) Elegí $\lambda$ = 1, 2, 3 y 4, entonces la suma debe ser Poisson(10).
+
+```{r}
+cuatro <- rpois(nsim, 1) + rpois(nsim, 2) + rpois(nsim, 3) + rpois(nsim, 4)
+
+cat("media:", mean(cuatro), "\n")
+cat("varianza:", var(cuatro), "\n")
+
+valores <- 0:25
+datos <- data.frame(
+  x = valores,
+  simulada = as.numeric(table(factor(cuatro, levels = valores))) / nsim,
+  teorica = dpois(valores, 10)
+)
+ggplot(datos, aes(x = x)) +
+  geom_col(aes(y = simulada), fill = "steelblue", alpha = 0.6) +
+  geom_point(aes(y = teorica), color = "red") +
+  labs(title = "Suma de 4 Poisson vs Poisson(10)", x = "valor", y = "probabilidad") +
+  theme_minimal()
+```
+
+::: {#exr-aplicacion_web}
+Un sitio web recibe en promedio 15 visitantes por minuto durante las horas pico. El servidor puede manejar hasta 25 solicitudes simultáneas sin degradación del rendimiento.
+
+a) ¿Cuál es la probabilidad de que en un minuto el servidor experimente degradación?
+b) Si se duplica la capacidad del servidor (50 solicitudes), ¿cómo cambia la probabilidad de degradación?
+c) ¿Cuál sería la capacidad óptima del servidor para que la probabilidad de degradación sea menor al 1%?
+d) Simule el comportamiento del servidor durante una hora (60 minutos) y calcule el porcentaje de tiempo con degradación.
+:::
+
+**Solución**
+
+Hay degradación cuando $X$ es mayor que la capacidad. Tomé los visitantes por minuto como las solicitudes.
+
+```{r}
+lam <- 15
+serv <- 25
+dup <- 50
+
+proba <- ppois(serv, lam, lower.tail = FALSE)
+probb <- ppois(dup, lam, lower.tail = FALSE)
+
+capac <- 0:60
+optima <- min(capac[ppois(capac, lam, lower.tail = FALSE) < 0.01])
+
+cat("a)", proba, "\n")
+cat("b)", probb, "(baja muchisimo, casi cero)\n")
+cat("c) capacidad:", optima, "\n")
+
+# d)
+hora <- rpois(60, lam)
+porc <- mean(hora > serv) * 100
+cat("d) porcentaje del tiempo con degradacion:", round(porc, 2), "%\n")
+
+ggplot(data.frame(minuto = 1:60, visitas = hora), aes(x = minuto, y = visitas)) +
+  geom_line(color = "steelblue") +
+  geom_hline(yintercept = serv, color = "red", linetype = "dashed") +
+  labs(title = "Servidor durante una hora", x = "minuto", y = "visitantes") +
+  theme_minimal()
+```
+
+::: {#exr-inventarios}
+Una tienda registra que el número de cierto producto vendido por día sigue una distribución Poisson con $\lambda = 8$.
+
+a) Si la tienda mantiene un inventario de 12 unidades al inicio del día, ¿cuál es la probabilidad de quedarse sin existencias?
+b) ¿Cuántas unidades debe tener para que la probabilidad de agotarse sea menor al 5%?
+c) Calcule el costo esperado diario si:
+
+    - Cada unidad no vendida cuesta \$2 mantenerla en inventario
+    - Cada venta perdida por falta de stock cuesta \$15
+    - El costo de adquisición es \$10 por unidad
+
+d) Determine el nivel óptimo de inventario que minimiza el costo total esperado.
+:::
+
+**Solución**
+
+Consideré "quedarse sin existencias" como que la demanda sea **mayor** que el inventario (no alcanza). En c) usé el inventario de 12 y supuse que cada día se compran todas las unidades del inventario.
+
+```{r}
+lam <- 8
+
+cat("a)", round(1 - ppois(12, lam), 4), "\n")
+
+unid <- 0:30
+minima <- min(unid[1 - ppois(unid, lam) < 0.05])
+cat("b)", minima, "unidades\n")
+
+# funcion del costo esperado con inventario s
+costo <- function(s) {
+  dem <- 0:100
+  prob <- dpois(dem, lam)
+  sobra <- sum(pmax(s - dem, 0) * prob)
+  falta <- sum(pmax(dem - s, 0) * prob)
+  2 * sobra + 15 * falta + 10 * s
+}
+
+cat("c) costo esperado con 12 unidades:", round(costo(12), 2), "\n")
+
+# d)
+costos <- sapply(unid, costo)
+optimo <- unid[which.min(costos)]
+cat("d) inventario optimo:", optimo, " costo:", round(min(costos), 2), "\n")
+
+ggplot(data.frame(unid = unid, costos = costos), aes(x = unid, y = costos)) +
+  geom_line() +
+  geom_point() +
+  geom_vline(xintercept = optimo, color = "pink", linetype = "dashed") +
+  labs(title = "Costo esperado segun el inventario", x = "unidades", y = "costo") +
+  theme_minimal()
+```
+
+## "Distribución Uniforme Discreta"
+
+## Ejercicios Propuestos
+
+::: {#exr-muestras}
+Una urna contiene 8 bolas numeradas del 1 al 8. Se extrae una bola al azar. Calcule la probabilidad de obtener un número par.
+:::
+
+**Solución**
+
+Los pares son 2, 4, 6 y 8, entonces $P = 4/8 = 0.5$.
+
+```{r}
+bolas <- 1:8
+prob <- sum(bolas %% 2 == 0) / length(bolas)
+cat("probabilidad de par:", prob, "\n")
+```
+
+::: {#exr-enteros}
+En un juego, se selecciona aleatoriamente un número entero entre 5 y 15 . Calcule la media y la varianza de esta distribución.
+:::
+
+**Solución**
+
+```{r}
+valores <- 5:15
+med <- mean(valores)
+vari <- sum((valores - med)^2) / length(valores)   # no se usa var() porque divide entre n-1
+
+cat("media:", med, "\n")
+cat("varianza:", vari, "\n")
+```
+
+::: {#exr-simulacion_4}
+Simule 500 observaciones de una distribución uniforme discreta en {0, 1, 2, 3, 4} y compare las frecuencias observadas con las teóricas.
+:::
+
+**Solución**
+
+```{r}
+nsim <- 500
+muestra <- sample(0:4, nsim, replace = TRUE)
+
+tabla <- data.frame(
+  valor = 0:4,
+  teorica = rep(1/5, 5),
+  observada = as.numeric(table(factor(muestra, levels = 0:4))) / nsim
+)
+kable(tabla, digits = 4)
+
+largo <- pivot_longer(tabla, cols = c(teorica, observada),
+                      names_to = "tipo", values_to = "prob")
+
+ggplot(largo, aes(x = valor, y = prob, fill = tipo)) +
+  geom_col(position = "dodge", alpha = 0.7) +
+  labs(title = "Simulacion con 500 observaciones", x = "valor", y = "probabilidad") +
+  theme_minimal()
+```
+
+Las frecuencias observadas salen cercanas a 0.2, que es la probabilidad teórica. Las diferencias son por el azar.

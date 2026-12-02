@@ -1,0 +1,378 @@
+---
+title: "Distribución Normal "
+author: "Sofia Huerta Luna "
+lang: es
+format:
+  html:
+    embed-resources: true
+---
+
+```{r}
+#| include: false
+library(ggplot2)
+library(knitr)
+set.seed(123)   # para que siempre salgan los mismos numeros al azar
+```
+
+## Ejercicios Propuestos
+
+::: {#exr-altura}
+
+### Análisis de Altura de Estudiantes
+
+Las alturas de estudiantes universitarios siguen una distribución normal con media $\mu = 170 cm$ y desviación estándar $\sigma = 8 cm$.
+
+1. Simula una muestra de 500 estudiantes
+2. Calcula la media, mediana y desviación estándar muestral
+3. ¿Qué porcentaje de estudiantes mide más de 180 cm?
+4. ¿Cuál es la altura del estudiante en el percentil 25?
+5. Crea un histograma de la muestra con la densidad teórica superpuesta
+
+:::
+
+**Solución**
+
+```{r}
+med <- 170
+desv <- 8
+
+# 1. simular 500 estudiantes
+alt <- rnorm(500, mean = med, sd = desv)
+
+# 2. media, mediana y desviacion de la muestra
+cat("media:", mean(alt), "\n")
+cat("mediana:", median(alt), "\n")
+cat("desviacion:", sd(alt), "\n")
+
+# 3. porcentaje que mide mas de 180
+prob <- 1 - pnorm(180, med, desv)
+cat("mas de 180 cm:", round(prob * 100, 2), "%\n")
+cat("en mi muestra:", mean(alt > 180) * 100, "%\n")
+
+# 4. percentil 25
+perc <- qnorm(0.25, med, desv)
+cat("percentil 25:", round(perc, 2), "cm\n")
+```
+
+5. Histograma con la curva teórica:
+
+```{r}
+ggplot(data.frame(x = alt), aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "lightblue", color = "black") +
+  stat_function(fun = dnorm, args = list(mean = med, sd = desv), color = "pink", linewidth = 1) +
+  labs(title = "Altura de estudiantes", x = "altura (cm)", y = "densidad") +
+  theme_minimal()
+```
+
+Más o menos el 10.56% mide más de 180 cm. El percentil 25 es 164.6 cm, o sea que el 25% mide menos que eso. La media y mediana de la muestra salen cerca de 170.
+
+---
+
+::: {#exr-temperatura}
+
+### Control de Temperatura Industrial 
+
+Un proceso industrial debe mantener la temperatura a 350°C ± 10°C. Las temperaturas siguen $N(350, 5^2)$.
+
+
+1. Simular un día de producción (1000 mediciones)
+2. ¿Qué porcentaje del tiempo la temperatura está fuera de especificación?
+3. Si el proceso se descentra a $\mu = 355°C$, ¿cómo cambia la calidad?
+4. ¿Qué $\sigma$ se necesita para tener 99.9% de productos dentro de especificación?
+
+:::
+
+**Solución**
+
+Lo permitido es $350 \pm 10$, o sea entre 340 y 360. Fuera de especificación es menos de 340 o más de 360.
+
+```{r}
+med <- 350
+desv <- 5
+
+# 1. un dia de produccion
+temp <- rnorm(1000, med, desv)
+
+ggplot(data.frame(x = temp), aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "lightgreen", color = "black") +
+  stat_function(fun = dnorm, args = list(mean = med, sd = desv), color = "blue", linewidth = 1) +
+  geom_vline(xintercept = c(340, 360), color = "darkgreen", linetype = "dashed") +
+  labs(title = "Temperaturas de un dia", x = "temperatura", y = "densidad") +
+  theme_minimal()
+
+# 2. fuera de especificacion
+fuera <- pnorm(340, med, desv) + (1 - pnorm(360, med, desv))
+cat("fuera (teorico):", round(fuera * 100, 2), "%\n")
+cat("fuera (simulado):", mean(temp < 340 | temp > 360) * 100, "%\n")
+
+# 3. si la media cambia a 355
+fueranueva <- pnorm(340, 355, desv) + (1 - pnorm(360, 355, desv))
+cat("fuera con media 355:", round(fueranueva * 100, 2), "%\n")
+```
+
+Con el proceso centrado está fuera como el 4.55% del tiempo. Si la media sube a 355 sube a casi 16%, entonces la calidad empeora, sobre todo porque salen temperaturas muy altas.
+
+4. Para tener 99.9% dentro, queda 0.1% fuera, la mitad de cada lado (0.05%). Entonces se necesita que $10/\sigma = z_{0.9995}$.
+
+```{r}
+valorz <- qnorm(0.9995)
+desvnueva <- 10 / valorz
+cat("sigma necesaria:", round(desvnueva, 3), "\n")
+
+# comprobacion
+cat("dentro:", (pnorm(360, 350, desvnueva) - pnorm(340, 350, desvnueva)) * 100, "%\n")
+```
+
+La desviación tiene que bajar de 5 a más o menos 3.04.
+
+---
+
+::: {#exr-ventas}
+
+### Análisis de Ventas Mensuales
+
+Las ventas mensuales de una tienda siguen $N(50000, 12000^2)$ pesos.
+
+**Tareas**:
+
+1. Simula las ventas de 24 meses
+2. ¿Cuál es la probabilidad de tener ventas superiores a 60,000 pesos?
+3. ¿En cuántos meses se espera tener ventas por debajo de 30,000 pesos?
+4. Calcula el rango intercuartílico de las ventas
+5. Si la meta es superar 45,000 pesos, ¿qué porcentaje de meses se cumple?
+
+:::
+
+**Solución**
+
+```{r}
+med <- 50000
+desv <- 12000
+
+# 1. 24 meses
+ventas <- rnorm(24, med, desv)
+datos <- data.frame(mes = 1:24, venta = ventas)
+kable(datos, digits = 0)
+
+ggplot(datos, aes(x = mes, y = venta)) +
+  geom_line(color = "lightblue") +
+  geom_point() +
+  geom_hline(yintercept = 45000, color = "pink", linetype = "dashed") +
+  labs(title = "Ventas de 24 meses (linea roja = meta)", x = "mes", y = "pesos") +
+  theme_minimal()
+
+# 2. mas de 60000
+proba <- 1 - pnorm(60000, med, desv)
+cat("2. P(mas de 60000):", round(proba, 4), "\n")
+
+# 3. meses esperados con menos de 30000
+probb <- pnorm(30000, med, desv)
+cat("3. meses esperados:", round(24 * probb, 2), "\n")
+
+# 4. rango intercuartilico = percentil 75 - percentil 25
+rango <- qnorm(0.75, med, desv) - qnorm(0.25, med, desv)
+cat("4. rango intercuartilico:", round(rango, 2), "\n")
+
+# 5. superar la meta de 45000
+meta <- 1 - pnorm(45000, med, desv)
+cat("5. se cumple la meta:", round(meta * 100, 2), "% de los meses\n")
+```
+
+La probabilidad de vender más de 60,000 es como 0.20. De 24 meses se espera más o menos 1 con ventas menores a 30,000. El rango intercuartílico es como 16,188 pesos (lo que abarca la mitad de en medio) y la meta se cumple cerca del 66% de los meses.
+
+::: {#exr-baterias}
+
+### Tiempo de Vida de Baterías 
+
+La duración de baterías sigue $N(1200, 150^2)$ horas.
+
+
+1. Simula la vida útil de 800 baterías
+2. ¿Qué garantía (en horas) cubre al 95% de las baterías?
+3. Si se venden 10,000 baterías con garantía de 900 horas, ¿cuántas se espera que fallen?
+4. Compara la media y mediana de tu simulación con los valores teóricos
+5. ¿Cuál es el percentil 10 de la distribución?
+
+:::
+
+**Solución**
+
+En el inciso 2, para que la garantía cubra al 95%, solo el 5% debe durar menos que la garantía. Por eso uso `qnorm(0.05, ...)`.
+
+```{r}
+med <- 1200
+desv <- 150
+
+# 1. 800 baterias
+bat <- rnorm(800, med, desv)
+
+ggplot(data.frame(x = bat), aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "lightblue", color = "black") +
+  stat_function(fun = dnorm, args = list(mean = med, sd = desv), color = "pink", linewidth = 1) +
+  labs(title = "Duracion de baterias", x = "horas", y = "densidad") +
+  theme_minimal()
+
+# 2. garantia que cubre al 95%
+gar <- qnorm(0.05, med, desv)
+cat("2. garantia:", round(gar, 2), "horas\n")
+
+# 3. cuantas fallan de 10000 con garantia de 900
+prob <- pnorm(900, med, desv)
+cat("3. fallan aproximadamente:", round(10000 * prob), "baterias\n")
+
+# 4. comparar media y mediana
+tabla <- data.frame(
+  medida = c("media", "mediana"),
+  simulado = c(mean(bat), median(bat)),
+  teorico = c(med, med)
+)
+kable(tabla, digits = 2)
+
+# 5. percentil 10
+cat("5. percentil 10:", round(qnorm(0.10, med, desv), 2), "horas\n")
+```
+
+La garantía debe ser de unas 953 horas. Con garantía de 900 fallarían cerca de 228 baterías. En la normal la media y la mediana teóricas son iguales (1200) y las simuladas quedan cerca. El percentil 10 es como 1008 horas.
+
+---
+
+::: {#exr-errores_medicion}
+
+
+### Análisis de Errores de Medición
+
+Los errores de un instrumento de medición siguen $N(0, 2.5^5)$ unidades.
+
+
+1. Simula 1000 mediciones
+2. ¿Qué porcentaje de errores está entre -5 y +5 unidades?
+3. Calcula la probabilidad de que un error sea mayor a 6 unidades en valor absoluto
+4. Si se considera "preciso" un error ≤ 3 unidades, ¿qué porcentaje de mediciones son precisas?
+5. Verifica que la distribución es simétrica alrededor de 0
+
+:::
+
+**Solución**
+
+Nota: el enunciado dice $N(0, 2.5^5)$, pero creo que es un error de dedo y es $N(0, 2.5^2)$ como en los otros ejercicios, entonces usé desviación estándar 2.5.
+
+```{r}
+med <- 0
+desv <- 2.5
+
+# 1. 1000 mediciones
+err <- rnorm(1000, med, desv)
+
+# 2. entre -5 y 5
+proba <- pnorm(5, med, desv) - pnorm(-5, med, desv)
+cat("2. entre -5 y 5:", round(proba * 100, 2), "%\n")
+
+# 3. mayor a 6 en valor absoluto (menor a -6 o mayor a 6)
+probb <- pnorm(-6, med, desv) + (1 - pnorm(6, med, desv))
+cat("3. P(|error| > 6):", round(probb, 4), "\n")
+
+# 4. precisos: entre -3 y 3
+probc <- pnorm(3, med, desv) - pnorm(-3, med, desv)
+cat("4. precisas (teorico):", round(probc * 100, 2), "%\n")
+cat("   precisas (simulado):", mean(abs(err) <= 3) * 100, "%\n")
+
+# 5. simetria
+cat("5. media:", mean(err), " mediana:", median(err), "\n")
+cat("   negativos:", mean(err < 0) * 100, "%  positivos:", mean(err > 0) * 100, "%\n")
+cat("   P(error < -3):", pnorm(-3, med, desv), "\n")
+cat("   P(error > 3):", 1 - pnorm(3, med, desv), "\n")
+
+ggplot(data.frame(x = err), aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "lightblue", color = "black") +
+  stat_function(fun = dnorm, args = list(mean = med, sd = desv), color = "red", linewidth = 1) +
+  geom_vline(xintercept = 0, linetype = "dashed") +
+  labs(title = "Errores de medicion", x = "error", y = "densidad") +
+  theme_minimal()
+```
+
+Casi el 95.45% de los errores está entre -5 y 5, la probabilidad de pasarse de 6 es como 0.0164 y el 77% de las mediciones son precisas. Sí es simétrica: las dos colas dan la misma probabilidad, la media y mediana están cerca de 0 y hay más o menos la mitad de errores de cada lado.
+
+::: {#exr-examen_corporativo}
+
+### Puntuaciones de Examen Comparativo 
+
+Dos grupos toman el mismo examen. Grupo A: $N(75, 10^2)$, Grupo B: $N(82, 8^2)$.
+
+
+1. Simula 200 estudiantes de cada grupo
+2. ¿Qué porcentaje de estudiantes del Grupo A supera la media del Grupo B?
+3. ¿Cuál es la probabilidad de que un estudiante del Grupo B tenga puntuación menor a 70?
+4. Compara las distribuciones visualmente
+5. ¿A partir de qué puntuación está el 10% superior de cada grupo?
+
+:::
+
+**Solución**
+
+```{r}
+# 1. 200 estudiantes de cada grupo
+grupoa <- rnorm(200, 75, 10)
+grupob <- rnorm(200, 82, 8)
+
+# 2. grupo A que supera la media de B (82)
+proba <- 1 - pnorm(82, 75, 10)
+cat("2.", round(proba * 100, 2), "% del grupo A supera 82\n")
+
+# 3. grupo B con menos de 70
+probb <- pnorm(70, 82, 8)
+cat("3. P(B < 70):", round(probb, 4), "\n")
+```
+
+4. Comparación con gráficas:
+
+```{r}
+datos <- data.frame(
+  puntos = c(grupoa, grupob),
+  grupo = rep(c("A", "B"), each = 200)
+)
+
+ggplot(datos, aes(x = puntos, fill = grupo)) +
+  geom_density(alpha = 0.5) +
+  labs(title = "Comparacion de los dos grupos", x = "puntuacion", y = "densidad") +
+  theme_minimal()
+
+ggplot(datos, aes(x = grupo, y = puntos, fill = grupo)) +
+  geom_boxplot() +
+  labs(title = "Cajas de cada grupo", x = "grupo", y = "puntuacion") +
+  theme_minimal()
+
+# 5. desde que puntuacion esta el 10% superior (percentil 90)
+cat("5. grupo A:", round(qnorm(0.90, 75, 10), 2), "\n")
+cat("   grupo B:", round(qnorm(0.90, 82, 8), 2), "\n")
+```
+
+El grupo B tiene puntuaciones más altas (su curva está más a la derecha) y menos dispersas. Como 24% del grupo A supera la media de B y la probabilidad de que alguien de B saque menos de 70 es como 0.067. El 10% superior empieza en unos 87.8 puntos en A y 92.3 en B.
+
+# Teorema Central del Límite (TCL)
+
+En palabras fáciles: si saco muchas muestras de tamaño $n$ y calculo la media de cada una, esas medias forman una campana, aunque los datos originales no sean normales. La campana tiene media $\mu$ y desviación $\sigma/\sqrt{n}$.
+
+$$\bar{X}_n \sim N\left(\mu, \frac{\sigma^2}{n}\right) \quad \text{aproximadamente}$$
+
+Para comprobarlo usé una exponencial con $\lambda = 1$ (que está muy chueca), donde $\mu = 1$ y $\sigma = 1$.
+
+```{r}
+datos <- data.frame()
+curva <- data.frame()
+
+for (n in c(2, 10, 30, 100)) {
+  medias <- replicate(1000, mean(rexp(n, rate = 1)))
+  eje <- seq(min(medias), max(medias), length.out = 200)
+  datos <- rbind(datos, data.frame(n = n, x = medias))
+  curva <- rbind(curva, data.frame(n = n, x = eje, y = dnorm(eje, 1, 1 / sqrt(n))))
+}
+
+ggplot(datos, aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "yellow", color = "black") +
+  geom_line(data = curva, aes(x = x, y = y), color = "red", linewidth = 1) +
+  facet_wrap(~n, scales = "free") +
+  labs(title = "TCL (el numero de arriba es n)", x = "media muestral", y = "densidad") +
+  theme_minimal()
+```
+
+Con n = 2 se ve cargada a un lado, y con n = 30 y 100 ya parece campana. Además se va haciendo más angosta.

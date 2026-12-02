@@ -1,0 +1,946 @@
+---
+title: "Variables Aleatorias Continuas"
+author: "Sofia Huerta Luna"
+lang: es
+format:
+  html:
+    embed-resources: true
+---
+
+```{r}
+#| include: false
+library(ggplot2)
+library(knitr)
+set.seed(123)   # para que siempre salgan los mismos numeros al azar
+```
+
+## beta
+
+## Ejercicios Propuestos
+
+::: {#exr-simulacion_beta}
+### Simulación y Visualización
+
+Genera muestras de diferentes tamaños desde 100 hasta 10000 de una distribución beta(2,5).
+
+1.  Genera una gráfica de convergencia de la media muestral a la media teórica a medida que aumenta el tamaño de la muestra.
+
+2.  De manera análoga, genera una gráfica de convergencia de la varianza muestral a la varianza teórica a medida que aumenta el tamaño de la muestra.
+
+3.  Para el tamaño de muestra más grande, genera un histograma de la muestra junto con la curva de la PDF teórica superpuesta.
+:::
+
+**Solución**
+
+Para una beta(a, b) la media es $\dfrac{a}{a+b}$ y la varianza es $\dfrac{ab}{(a+b)^2(a+b+1)}$. Aquí a = 2 y b = 5.
+
+```{r}
+a <- 2
+b <- 5
+med <- a / (a + b)
+vari <- (a * b) / ((a + b)^2 * (a + b + 1))
+cat("media teorica:", med, "\n")
+cat("varianza teorica:", vari, "\n")
+```
+
+```{r}
+tams <- seq(100, 10000, by = 100)   # tamaños 100, 200, ... 10000
+medias <- c()                       # cajitas vacias para guardar
+varianzas <- c()
+
+for (n in tams) {
+  x <- rbeta(n, a, b)
+  medias <- c(medias, mean(x))
+  varianzas <- c(varianzas, var(x))
+}
+
+datos <- data.frame(n = tams, media = medias, varianza = varianzas)
+
+# grafica de la media (linea roja = valor teorico)
+print(ggplot(datos, aes(x = n, y = media)) +
+  geom_line(color = "lightblue") +
+  geom_hline(yintercept = med, color = "pink", linetype = "dashed") +
+  labs(title = "Convergencia de la media", x = "tamaño de muestra", y = "media") +
+  theme_minimal())
+
+# grafica de la varianza
+print(ggplot(datos, aes(x = n, y = varianza)) +
+  geom_line(color = "lightblue") +
+  geom_hline(yintercept = vari, color = "pink", linetype = "dashed") +
+  labs(title = "Convergencia de la varianza", x = "tamaño de muestra", y = "varianza") +
+  theme_minimal())
+```
+
+3. Histograma con la muestra más grande (10000) y la curva teórica en rojo:
+
+```{r}
+grande <- rbeta(10000, a, b)
+
+ggplot() +
+  geom_histogram(data = data.frame(x = grande), aes(x = x, y = after_stat(density)),
+                 bins = 40, fill = "yellow", color = "black") +
+  stat_function(fun = dbeta, args = list(a, b), color = "red", linewidth = 1) +
+  labs(title = "Beta(2,5) con n = 10000", x = "x", y = "densidad") +
+  theme_minimal()
+```
+
+Mientras más grande es la muestra, la media y la varianza se acercan más a la línea roja. El histograma casi sigue la curva.
+
+::: {#exr-tcl_beta}
+### Teorema Central del Límite
+
+Para diferentes tamaños de muestra verifica el Teorema Central del Límite (TCL) utilizando la distribución beta(2,5).
+:::
+
+**Solución**
+
+El TCL dice que si saco muchas muestras y a cada una le saco la media, esas medias forman una campana (normal), sobre todo si la muestra es grande.
+
+```{r}
+tams <- c(5, 10, 30, 100)
+datos <- data.frame()
+curva <- data.frame()
+tabla <- data.frame()
+
+for (n in tams) {
+  medias <- replicate(1000, mean(rbeta(n, 2, 5)))    # muchas medias
+  desv <- sqrt((vari) / n)                   # desviacion teorica de la media
+  eje <- seq(min(medias), max(medias), length.out = 200)
+
+  datos <- rbind(datos, data.frame(n = n, x = medias))
+  curva <- rbind(curva, data.frame(n = n, x = eje, y = dnorm(eje, med, desv)))
+  tabla <- rbind(tabla, data.frame(n = n, media = mean(medias), mediateorica = med,
+                                   varianza = var(medias), varteorica = desv^2))
+}
+
+kable(tabla, digits = 4)
+
+ggplot(datos, aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "orange", color = "black") +
+  geom_line(data = curva, aes(x = x, y = y), color = "red", linewidth = 1) +
+  facet_wrap(~n, scales = "free") +
+  labs(title = "Teorema Central del Limite (el numero de arriba es n)", x = "media muestral", y = "densidad") +
+  theme_minimal()
+```
+
+Con n = 5 todavía se ve un poquito chueca, y con n = 30 y 100 ya parece campana.
+
+## distf
+
+## Ejercicios propuestos
+
+::: {#exr-fisher}
+Por medio de simulación numérica (es decir, generando muestras aleatorias de una distribución F con diferentes parámetros, mostrando el histograma de densidad de las muestras y comparándolo con la PDF teórica correspondiente), verifique las siguientes propiedades:
+
+a)  Si $X\sim t(n)$ entonces $X^2 \sim F(1,n)$.
+
+b)  Si $X \sim F(a,b)$ entonces $\frac{1}{X} \sim F(b,a)$.
+
+c)  Si $X \sim \chi^2(a)$ y $Y \sim \chi^2(b)$ son independientes, entonces $\frac{X/a}{Y/b} \sim F(a,b)$.
+:::
+
+**Solución**
+
+La idea en los tres es la misma: invento datos, hago el histograma y le pongo encima la curva roja de la F. Si se parecen, la propiedad se cumple. La gráfica se corta en 6 solo para verla mejor.
+
+a) $t(n)$ al cuadrado es $F(1,n)$. Usé n = 10.
+
+```{r}
+datos <- rt(10000, df = 10)^2
+
+eje <- seq(0.02, 6, length.out = 400)
+curva <- data.frame(x = eje, y = df(eje, 1, 10))
+
+ggplot() +
+  geom_histogram(data = data.frame(x = datos), aes(x = x, y = after_stat(density)),
+                 binwidth = 0.1, boundary = 0, fill = "lightblue", color = "black") +
+  geom_line(data = curva, aes(x = x, y = y), color = "red", linewidth = 1) +
+  coord_cartesian(xlim = c(0, 6), ylim = c(0, 1.5)) +
+  labs(title = "t(10) al cuadrado vs F(1,10)", x = "x", y = "densidad") +
+  theme_minimal()
+```
+
+b) Si $X \sim F(a,b)$ entonces $1/X \sim F(b,a)$. Usé a = 5 y b = 10 (se voltean).
+
+```{r}
+datos <- 1 / rf(10000, 5, 10)
+
+eje <- seq(0.02, 6, length.out = 400)
+curva <- data.frame(x = eje, y = df(eje, 10, 5))
+
+ggplot() +
+  geom_histogram(data = data.frame(x = datos), aes(x = x, y = after_stat(density)),
+                 binwidth = 0.1, boundary = 0, fill = "yellow", color = "black") +
+  geom_line(data = curva, aes(x = x, y = y), color = "red", linewidth = 1) +
+  coord_cartesian(xlim = c(0, 6), ylim = c(0, 1.5)) +
+  labs(title = "1/X vs F(10,5)", x = "x", y = "densidad") +
+  theme_minimal()
+```
+
+c) Dos ji cuadradas divididas entre sus grados de libertad. Usé a = 8 y b = 12.
+
+```{r}
+x <- rchisq(10000, 8)
+y <- rchisq(10000, 12)
+datos <- (x / 8) / (y / 12)
+
+eje <- seq(0.02, 6, length.out = 400)
+curva <- data.frame(x = eje, y = df(eje, 8, 12))
+
+ggplot() +
+  geom_histogram(data = data.frame(x = datos), aes(x = x, y = after_stat(density)),
+                 binwidth = 0.1, boundary = 0, fill = "lightblue", color = "black") +
+  geom_line(data = curva, aes(x = x, y = y), color = "pink", linewidth = 1) +
+  coord_cartesian(xlim = c(0, 6), ylim = c(0, 1.5)) +
+  labs(title = "(X/8)/(Y/12) vs F(8,12)", x = "x", y = "densidad") +
+  theme_minimal()
+```
+
+En las tres gráficas el histograma sigue la curva roja, entonces las propiedades se cumplen.
+
+## distt
+
+## Ejercicios propuestos
+
+::: {#exr-muestras_tstudent}
+
+Genera muestras aleatorias de tamaño 100, 300 y 1000 de una distribución t de Student con 5 grados de libertad. Para cada muestra:
+
+1. Calcula la media y varianza muestral; y compara con los valores teóricos.
+
+2. Para la muestra de mayor tamaño, realiza un histograma, superpone la función de densidad teórica de la variable aleatoria $t(5)$ y la función de densidad de una normal estándar.
+:::
+
+**Solución**
+
+En una t con $n$ grados de libertad la media es 0 y la varianza es $n/(n-2)$. Con 5 queda $5/3$.
+
+```{r}
+tabla <- data.frame()
+
+for (n in c(100, 300, 1000)) {
+  x <- rt(n, df = 5)
+  tabla <- rbind(tabla, data.frame(n = n, media = mean(x), mediateorica = 0,
+                                   varianza = var(x), varteorica = 5/3))
+  if (n == 1000) {
+    grande <- x    # guardo la muestra grande para la grafica
+  }
+}
+
+kable(tabla, digits = 4)
+
+ggplot(data.frame(x = grande), aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 50, fill = "pink", color = "black") +
+  stat_function(fun = dt, args = list(df = 5), aes(color = "t(5)"), linewidth = 1) +
+  stat_function(fun = dnorm, aes(color = "normal"), linewidth = 1) +
+  labs(title = "Muestra de 1000 de una t(5)", x = "x", y = "densidad", color = "curva") +
+  theme_minimal()
+```
+
+La t(5) se parece a la normal pero tiene las colas más gorditas (salen más valores extremos).
+
+::: {#exr-relacion_normal_ji}
+
+::: {#prp-rel_normal_ji}
+
+Si $X\sim N(0,1)$ y $Y\sim \chi^2(n)$ son dos variables aleatorias independientes, entonces la variable aleatoria:
+
+$$T=\frac{X}{\sqrt{Y/n}}\sim t(n)$$
+
+
+:::
+
+---
+
+Genera una muestra aleatoria de de tamaño 1000 para $X\sim N(0,1)$ y $Y\sim \chi^2(10)$. Calcula la variable aleatoria $T$ y compara su histograma con la función de densidad teórica de $t(10)$.
+
+:::
+
+**Solución**
+
+```{r}
+x <- rnorm(1000)
+y <- rchisq(1000, df = 10)
+tvalor <- x / sqrt(y / 10)
+
+ggplot() +
+  geom_histogram(data = data.frame(x = tvalor), aes(x = x, y = after_stat(density)),
+                 bins = 40, fill = "yellow", color = "black") +
+  stat_function(fun = dt, args = list(df = 10), color = "red", linewidth = 1) +
+  labs(title = "T calculada vs t(10)", x = "x", y = "densidad") +
+  theme_minimal()
+```
+
+El histograma sigue la curva de la t(10).
+
+::: {#exr-n_normales}
+
+
+::: {#prp-n_normal}
+
+Sean $X_1,X_2,\ldots,X_n$ variables aleatorias independientes e idénticamente distribuidas como $N(\mu,\sigma^2)$. Entonces la variable aleatoria:
+
+$$T= \frac{\overline{X}-\mu}{S/\sqrt{n}}\sim t(n-1)$$
+
+en donde $\overline{X}=\frac{1}{n}\sum_{i=1}^n X_i$ y $S^2=\frac{1}{n-1}\sum_{i=1}^n (X_i-\overline{X})^2$.
+
+
+:::
+
+---
+
+Genera 1000 muestras aleatorias de tamaño 50 de una distribución normal estándar. Para cada muestra calcula la media muestral y la desviación estándar muestral. Luego calcula la variable aleatoria $T$ y compara su histograma con la función de densidad teórica de $t(49)$.
+
+
+:::
+
+**Solución**
+
+Hago 1000 veces lo mismo: saco 50 datos, calculo media y desviación, y aplico la fórmula de $T$ con $\mu = 0$.
+
+```{r}
+tvalor <- c()
+
+for (i in 1:1000) {
+  muestra <- rnorm(50)
+  med <- mean(muestra)
+  desv <- sd(muestra)
+  tvalor <- c(tvalor, (med - 0) / (desv / sqrt(50)))
+}
+
+ggplot() +
+  geom_histogram(data = data.frame(x = tvalor), aes(x = x, y = after_stat(density)),
+                 bins = 30, fill = "lightblue", color = "black") +
+  stat_function(fun = dt, args = list(df = 49), color = "pink", linewidth = 1) +
+  labs(title = "T de 1000 muestras vs t(49)", x = "x", y = "densidad") +
+  theme_minimal()
+```
+
+Se parece mucho a la t(49).
+
+## exponencial
+
+## Ejercicios propuestos
+
+::: {#exr-simulacion_exponencial}
+Genera una simulación con tamaños de muestra de 10, 50, 100, 500 y 1000 observaciones de una distribución exponencial con $\lambda = 0.8$. Para cada tamaño de muestra:
+
+1.  Calcula la media, varianza y mediana muestral.
+2.  Compara estos estadísticos con los valores teóricos.
+3.  Grafica la distribución de las muestras junto con la densidad teórica.
+:::
+
+**Solución**
+
+Con $\lambda = 0.8$: media $= 1/\lambda$, varianza $= 1/\lambda^2$ y mediana $= \ln(2)/\lambda$.
+
+```{r}
+lam <- 0.8
+tabla <- data.frame()
+datos <- data.frame()
+
+for (n in c(10, 50, 100, 500, 1000)) {
+  x <- rexp(n, rate = lam)
+  tabla <- rbind(tabla, data.frame(n = n, media = mean(x), varianza = var(x), mediana = median(x)))
+  datos <- rbind(datos, data.frame(n = n, x = x))
+}
+
+# la ultima fila son los valores teoricos
+teorico <- data.frame(n = "teorico", media = 1/lam, varianza = 1/lam^2, mediana = log(2)/lam)
+kable(rbind(tabla, teorico), digits = 4)
+
+ggplot(datos, aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 20, boundary = 0, fill = "lightblue", color = "black") +
+  stat_function(fun = dexp, args = list(rate = lam), color = "green", linewidth = 1) +
+  facet_wrap(~n, scales = "free_y") +
+  labs(title = "Exponencial con lambda = 0.8", x = "x", y = "densidad") +
+  theme_minimal()
+```
+
+Con pocas observaciones (10) los números salen más alejados; con 1000 se parecen mucho a los teóricos.
+
+## gamma
+
+## Ejercicios Propuestos
+
+::: {#exr-TCL_gamma}
+### Simulación y Teorema Central del Límite
+
+- Genera 1000 muestras de tamaños $n= 5, 10, 20, 30, 50, 100$ de una distribución $\text{gamma}(\alpha = 2.5, \lambda = 1.8)$.
+- Calcula la media muestral para cada muestra y compárala con la media teórica.
+- Calcula la varianza de las medias muestrales y compárala con la varianza teórica dividida por $n$.
+- Grafica los histogramas de las medias muestrales y superpone la distribución normal teórica según el TCL.
+:::
+
+**Solución**
+
+Media teórica $= \alpha/\lambda$ y varianza $= \alpha/\lambda^2$. En la tabla, `varteorica` es la varianza dividida entre $n$.
+
+```{r}
+alfa <- 2.5
+lam <- 1.8
+med <- alfa / lam
+vari <- alfa / lam^2
+
+tams <- c(5, 10, 20, 30, 50, 100)
+datos <- data.frame()
+curva <- data.frame()
+tabla <- data.frame()
+
+for (n in tams) {
+  medias <- replicate(1000, mean(rgamma(n, shape = alfa, rate = lam)))    # muchas medias
+  desv <- sqrt((vari) / n)                   # desviacion teorica de la media
+  eje <- seq(min(medias), max(medias), length.out = 200)
+
+  datos <- rbind(datos, data.frame(n = n, x = medias))
+  curva <- rbind(curva, data.frame(n = n, x = eje, y = dnorm(eje, med, desv)))
+  tabla <- rbind(tabla, data.frame(n = n, media = mean(medias), mediateorica = med,
+                                   varianza = var(medias), varteorica = desv^2))
+}
+
+kable(tabla, digits = 4)
+
+ggplot(datos, aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "lightblue", color = "black") +
+  geom_line(data = curva, aes(x = x, y = y), color = "red", linewidth = 1) +
+  facet_wrap(~n, scales = "free") +
+  labs(title = "Teorema Central del Limite (el numero de arriba es n)", x = "media muestral", y = "densidad") +
+  theme_minimal()
+```
+
+La media de las medias casi es igual a la teórica, la varianza baja cuando n crece y las gráficas se vuelven campana.
+
+::: {#exr-suma_exponenciales}
+**Proposición** Sean $X_1, \dots, X_n$ variables aleatorias independientes e idénticamente distribuidas con distribución exponencial $\text{exp}(\lambda)$. Entonces, la suma $Y = \sum_{i=1}^{n} X_i$ sigue una distribución gamma $\text{gamma}(n, \lambda)$.
+
+- Simula 1000 sumas de $n=5$ variables aleatorias $\text{exp}(\lambda = 1.5)$.
+- Grafica el histograma de las sumas y superpone la densidad teórica de $\text{gamma}(5, 1.5)$.
+- Repite el ejercicio para $n=10$ y $n=20$ y observa cómo cambia la forma de la distribución.
+:::
+
+**Solución**
+
+```{r}
+lam <- 1.5
+datos <- data.frame()
+curva <- data.frame()
+
+for (n in c(5, 10, 20)) {
+  sumas <- replicate(1000, sum(rexp(n, rate = lam)))
+  eje <- seq(0, max(sumas), length.out = 200)
+  datos <- rbind(datos, data.frame(n = n, x = sumas))
+  curva <- rbind(curva, data.frame(n = n, x = eje, y = dgamma(eje, shape = n, rate = lam)))
+}
+
+ggplot(datos, aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "lightblue", color = "black") +
+  geom_line(data = curva, aes(x = x, y = y), color = "red", linewidth = 1) +
+  facet_wrap(~n, scales = "free") +
+  labs(title = "Suma de n exponenciales vs gamma(n, 1.5)", x = "suma", y = "densidad") +
+  theme_minimal()
+```
+
+Al crecer n la gráfica se mueve a la derecha, se hace más ancha y más simétrica (parecida a una campana).
+
+## jicuadrada
+
+## Ejercicios propuestos
+
+::: {#exr-simulaciones}
+
+Genera muestras aleatorias de diferentes tamaños desde 100 hasta 10000 observaciones para las distribuciones ji-cuadrada con n = 5, 20 y 50 grados de libertad. En casa caso:
+
+1. Genera una gráfica de convergencia de la media muestral hacia la media teórica a medida que aumenta el tamaño de la muestra.
+
+2. Genera una gráfica de convergencia de la varianza muestral hacia la varianza teórica a medida que aumenta el tamaño de la muestra.
+
+3. Para el tamaño de muestra más grande, genera un histograma de la muestra junto con la función de densidad teórica superpuesta.
+:::
+
+**Solución**
+
+En una ji cuadrada con $n$ grados de libertad la media es $n$ y la varianza es $2n$. Hago una función para no copiar el código tres veces.
+
+```{r}
+revisar <- function(gl) {
+  tams <- seq(100, 10000, by = 100)   # tamaños 100, 200, ... 10000
+  medias <- c()                       # cajitas vacias para guardar
+  varianzas <- c()
+
+  for (n in tams) {
+    x <- rchisq(n, gl)
+    medias <- c(medias, mean(x))
+    varianzas <- c(varianzas, var(x))
+  }
+
+  datos <- data.frame(n = tams, media = medias, varianza = varianzas)
+
+  # grafica de la media (linea roja = valor teorico)
+  print(ggplot(datos, aes(x = n, y = media)) +
+    geom_line(color = "blue") +
+    geom_hline(yintercept = gl, color = "red", linetype = "dashed") +
+    labs(title = paste("Convergencia de la media, gl =", gl), x = "tamaño de muestra", y = "media") +
+    theme_minimal())
+
+  # grafica de la varianza
+  print(ggplot(datos, aes(x = n, y = varianza)) +
+    geom_line(color = "darkgreen") +
+    geom_hline(yintercept = 2 * gl, color = "red", linetype = "dashed") +
+    labs(title = paste("Convergencia de la varianza, gl =", gl), x = "tamaño de muestra", y = "varianza") +
+    theme_minimal())
+
+  # histograma con la muestra mas grande
+  print(ggplot() +
+    geom_histogram(data = data.frame(x = rchisq(10000, gl)), aes(x = x, y = after_stat(density)),
+                   bins = 40, fill = "lightblue", color = "black") +
+    stat_function(fun = dchisq, args = list(df = gl), color = "red", linewidth = 1) +
+    labs(title = paste("10000 datos, gl =", gl), x = "x", y = "densidad") +
+    theme_minimal())
+}
+
+revisar(5)
+revisar(20)
+revisar(50)
+```
+
+::: {#exr-tcl_ji}
+
+Para diferentes tamaños de muestra verifica numéricamente el Teorema Central del Límite aplicado a la distribución ji-cuadrada, elige cualquier valor de los grados de libertad.
+:::
+
+**Solución**
+
+Elegí 4 grados de libertad, así que la media es 4 y la varianza es 8.
+
+```{r}
+tams <- c(5, 10, 30, 100)
+datos <- data.frame()
+curva <- data.frame()
+tabla <- data.frame()
+
+for (n in tams) {
+  medias <- replicate(1000, mean(rchisq(n, 4)))    # muchas medias
+  desv <- sqrt((8) / n)                   # desviacion teorica de la media
+  eje <- seq(min(medias), max(medias), length.out = 200)
+
+  datos <- rbind(datos, data.frame(n = n, x = medias))
+  curva <- rbind(curva, data.frame(n = n, x = eje, y = dnorm(eje, 4, desv)))
+  tabla <- rbind(tabla, data.frame(n = n, media = mean(medias), mediateorica = 4,
+                                   varianza = var(medias), varteorica = desv^2))
+}
+
+kable(tabla, digits = 4)
+
+ggplot(datos, aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "lightblue", color = "black") +
+  geom_line(data = curva, aes(x = x, y = y), color = "red", linewidth = 1) +
+  facet_wrap(~n, scales = "free") +
+  labs(title = "Teorema Central del Limite (el numero de arriba es n)", x = "media muestral", y = "densidad") +
+  theme_minimal()
+```
+
+Con n = 5 se ve cargada a la izquierda y con n = 100 ya es casi una campana.
+
+::: {#exr-suma_normal_cuadrada}
+
+Mediante simulaciones numéricas, verifica la propiedad de aditividad de la distribución ji-cuadrada sumando variables aleatorias normales estándar elevadas al cuadrado. Compara los resultados con la distribución ji-cuadrada teórica.
+:::
+
+**Solución**
+
+Si sumo $k$ normales estándar al cuadrado me debe dar una ji cuadrada con $k$ grados de libertad.
+
+```{r}
+datos <- data.frame()
+curva <- data.frame()
+
+for (k in c(4, 8, 12, 15)) {
+  suma <- replicate(10000, sum(rnorm(k)^2))
+  eje <- seq(0, 40, length.out = 250)
+  datos <- rbind(datos, data.frame(k = k, x = suma))
+  curva <- rbind(curva, data.frame(k = k, x = eje, y = dchisq(eje, k)))
+}
+
+ggplot(datos, aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 50, boundary = 0, fill = "lightblue", color = "black") +
+  geom_line(data = curva, aes(x = x, y = y), color = "red", linewidth = 1) +
+  facet_wrap(~k, scales = "free_y") +
+  labs(title = "Suma de normales al cuadrado vs ji cuadrada", x = "suma", y = "densidad") +
+  theme_minimal()
+```
+
+La curva roja queda encima del histograma, entonces sí se cumple.
+
+::: {#exr-aproximacion_normal}
+
+Mediante simulaciones numéricas, verifica la aproximación normal de la distribución ji-cuadrada para diferentes valores de n (por ejemplo, n = 10, 30, 50, 100). Compara las distribuciones muestrales con la normal teórica.
+:::
+
+**Solución**
+
+Se compara con una normal de media $n$ y varianza $2n$ (en R se pone la desviación, que es $\sqrt{2n}$).
+
+```{r}
+datos <- data.frame()
+curva <- data.frame()
+
+for (n in c(10, 30, 50, 100)) {
+  x <- rchisq(10000, n)
+  eje <- seq(min(x), max(x), length.out = 200)
+  datos <- rbind(datos, data.frame(n = n, x = x))
+  curva <- rbind(curva, data.frame(n = n, x = eje, y = dchisq(eje, n), tipo = "ji cuadrada"))
+  curva <- rbind(curva, data.frame(n = n, x = eje, y = dnorm(eje, n, sqrt(2 * n)), tipo = "normal"))
+}
+
+ggplot(datos, aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 50, fill = "lightgreen", color = "black") +
+  geom_line(data = curva, aes(x = x, y = y, color = tipo), linewidth = 1) +
+  facet_wrap(~n, scales = "free") +
+  labs(title = "Aproximacion normal de la ji cuadrada", x = "x", y = "densidad") +
+  theme_minimal()
+```
+
+Entre más grande es n, más pegadas están las dos curvas.
+
+::: {#exr-suma_ji}
+
+Por medio de simulaciones numéricas, verifica la propiedad de aditividad de la distribución ji-cuadrada sumando dos variables aleatorias ji-cuadrada independientes. Compara los resultados con la distribución ji-cuadrada teórica.
+:::
+
+**Solución**
+
+Sumo una ji cuadrada con 3 grados y otra con 7. Debe salir una con $3 + 7 = 10$.
+
+```{r}
+uno <- rchisq(10000, 3)
+dos <- rchisq(10000, 7)
+suma <- uno + dos
+
+cat("media:", mean(suma), " (teorica 10)\n")
+cat("varianza:", var(suma), " (teorica 20)\n")
+
+ggplot() +
+  geom_histogram(data = data.frame(x = suma), aes(x = x, y = after_stat(density)),
+                 bins = 40, fill = "lightblue", color = "black") +
+  stat_function(fun = dchisq, args = list(df = 10), color = "red", linewidth = 1) +
+  labs(title = "Suma vs ji cuadrada con 10 gl", x = "x", y = "densidad") +
+  theme_minimal()
+```
+
+## unifcontinua
+
+## Ejercicios propuestos
+
+::: {#exr-tiempo_carga}
+### Análisis de Tiempo de Carga
+
+El tiempo de carga de una página web sigue una distribución uniforme entre 2 y 8 segundos.
+
+1.  Crear un histograma de los tiempos de carga simulados (n=1000) y superponer la densidad teórica.
+2.  Cuál es el percentil 75 de los tiempos de carga?
+3.  ¿Cuál es la probabilidad de que una página cargue en menos de 4 segundos?
+:::
+
+**Solución**
+
+Uniforme entre 2 y 8: todos los tiempos son igual de probables y la altura de la densidad es $1/(8-2) = 1/6$.
+
+```{r}
+tiempo <- runif(1000, min = 2, max = 8)
+
+ggplot(data.frame(x = tiempo), aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 0.5, boundary = 2, fill = "pink", color = "black") +
+  geom_hline(yintercept = 1/6, color = "purple", linetype = "dashed") +
+  labs(title = "Tiempo de carga", x = "segundos", y = "densidad") +
+  theme_minimal()
+
+# 2. percentil 75
+cat("percentil 75 teorico:", qunif(0.75, 2, 8), "segundos\n")
+cat("percentil 75 simulado:", quantile(tiempo, 0.75), "segundos\n")
+
+# 3. probabilidad de menos de 4 segundos
+cat("P(X < 4):", punif(4, 2, 8), "\n")
+```
+
+El 75% de las páginas carga en 6.5 segundos o menos. La probabilidad de cargar en menos de 4 segundos es $2/6 = 0.333$.
+
+------------------------------------------------------------------------
+
+::: {#exr-tcl_verificacion}
+### Verificación del TCL con Distribución Asimétrica
+
+Crear una distribución uniforme "truncada" y verificar el TCL.
+
+1.  Generar muestras de unif(0,1) pero solo conservar valores \> 0.3 (esto creará una distribución sesgada)
+
+2.  Para tamaños de muestra n = c(5, 15, 30, 60, 120):
+
+    - Generar 800 medias muestrales de cada tamaño
+    - Crear histogramas mostrando la normalización
+    - Calcular skewness y kurtosis de las distribuciones de medias
+    
+
+3.  ¿A partir de qué tamaño de muestra la distribución de medias se ve aproximadamente normal?
+:::
+
+**Solución**
+
+1. Genero números entre 0 y 1 y me quedo solo con los mayores a 0.3.
+
+```{r}
+todos <- runif(1500)
+cortados <- todos[todos > 0.3]
+
+ggplot(data.frame(x = cortados), aes(x = x)) +
+  geom_histogram(binwidth = 0.05, boundary = 0.3, fill = "pink", color = "black") +
+  labs(title = "Uniforme truncada", x = "x", y = "frecuencia") +
+  theme_minimal()
+```
+ Al cortar una uniforme queda otra uniforme, ahora entre 0.3 y 1, que es simétrica. Su media es $0.65$ y su varianza es $0.7^2/12$.
+
+2. Medias muestrales. La asimetría de una normal es 0 y la curtosis es 3.
+
+```{r}
+med <- (0.3 + 1) / 2
+vari <- (1 - 0.3)^2 / 12
+
+datos <- data.frame()
+curva <- data.frame()
+tabla <- data.frame()
+
+for (n in c(5, 15, 30, 60, 120)) {
+  medias <- c()
+  for (i in 1:800) {
+    x <- runif(n * 10)           # genero de mas
+    x <- x[x > 0.3]              # quito los menores
+    medias <- c(medias, mean(x[1:n]))   # me quedo con n datos
+  }
+  z <- (medias - mean(medias)) / sd(medias)
+  eje <- seq(min(medias), max(medias), length.out = 200)
+
+  datos <- rbind(datos, data.frame(n = n, x = medias))
+  curva <- rbind(curva, data.frame(n = n, x = eje, y = dnorm(eje, med, sqrt(vari / n))))
+  tabla <- rbind(tabla, data.frame(n = n, asimetria = mean(z^3), curtosis = mean(z^4)))
+}
+
+kable(tabla, digits = 4)
+
+ggplot(datos, aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "lightblue", color = "black") +
+  geom_line(data = curva, aes(x = x, y = y), color = "red", linewidth = 1) +
+  facet_wrap(~n, scales = "free") +
+  labs(title = "Medias de la uniforme truncada", x = "media", y = "densidad") +
+  theme_minimal()
+```
+
+3. Desde n = 15 más o menos ya se ve normal: la asimetría está cerca de 0 y la curtosis cerca de 3. Como la distribución original es simétrica, se normaliza rápido (incluso con n = 5 ya se parece bastante).
+
+------------------------------------------------------------------------
+
+::: {#exr-pi_simulacion}
+### Simulación de Monte Carlo
+
+Usar simulación Monte Carlo para estimar $\pi$ usando distribución uniforme.
+:::
+
+**Solución**
+
+Aviento puntos al azar en un cuadrado de lado 1. Dentro hay un cuarto de círculo con área $\pi/4$. Entonces la proporción de puntos que caen dentro, multiplicada por 4, da más o menos $\pi$.
+
+```{r}
+total <- 100000
+x <- runif(total)
+y <- runif(total)
+
+dentro <- x^2 + y^2 <= 1      # TRUE si cayo dentro del circulo
+piaprox <- 4 * sum(dentro) / total
+
+cat("pi estimado:", piaprox, "\n")
+cat("pi verdadero:", pi, "\n")
+
+datos <- data.frame(x = x, y = y, dentro = dentro)
+
+ggplot(datos, aes(x = x, y = y, color = dentro)) +
+  geom_point(size = 0.3) +
+  coord_fixed() +
+  labs(title = paste("pi estimado:", round(piaprox, 4))) +
+  theme_minimal()
+```
+
+## weibull
+
+La **distribución Weibull** nos permite medir  **cuánto tiempo pasa hasta que ocurre algo**. Por ejemplo, cuánto vive un insecto o cuánto tarda en fallar un aparato. Solo toma valores positivos, porque no hay tiempos negativos.
+
+Tiene dos parametros:
+
+- $\alpha$ (**forma**): cambia la forma de la curva.
+- $\lambda$ (**tasa**): estira o aplasta la curva a lo ancho.
+
+Se escribe $X \sim \text{Weibull}(\alpha, \lambda)$.
+
+### Función de probabilidad (densidad)
+
+Es la curva. Donde está más alta, es donde caen más datos.
+
+$$f(x)=\lambda\alpha(\lambda x)^{\alpha-1}e^{-(\lambda x)^{\alpha}}, \quad x>0$$
+
+### Función de distribución
+
+Es la probabilidad **acumulada**, o sea que $X$ sea menor o igual que $x$. Va de 0 a 1.
+
+$$F(x)=P(X\leq x)=1-e^{-(\lambda x)^{\alpha}}, \quad x>0$$
+
+### Características
+
+Se usa la función gamma $\Gamma$, que en R es `gamma()`.
+
+| Medida | ¿Qué es? | Fórmula |
+|---|---|---|
+| Media | el promedio | $\frac{1}{\lambda}\Gamma(1+\frac{1}{\alpha})$ |
+| Varianza | qué tan separados están los datos | $\frac{1}{\lambda^2}\left[\Gamma(1+\frac{2}{\alpha})-\Gamma^2(1+\frac{1}{\alpha})\right]$ |
+| Moda | el punto más alto de la curva | $\frac{1}{\lambda}\left(\frac{\alpha-1}{\alpha}\right)^{1/\alpha}$ si $\alpha>1$, y 0 si $\alpha\leq 1$ (si $\alpha<1$ la curva se dispara cerca de 0) |
+| Coeficiente de variación | la desviación comparada con la media | $CV=\sigma/\mu$ |
+
+Cuando $\alpha = 1$, la Weibull es igual a la exponencial.
+
+### Gráficas cambiando la forma (alfa), con lambda = 1
+
+```{r}
+eje <- seq(0.05, 4, length.out = 300)
+datos <- data.frame()
+
+for (v in c(0.5, 1, 2, 5)) {
+  datos <- rbind(datos, data.frame(
+    x = eje,
+    densidad = dweibull(eje, shape = v, scale = 1 / 1),
+    acumulada = pweibull(eje, shape = v, scale = 1 / 1),
+    valor = paste("alfa =", v)
+  ))
+}
+
+# funcion de probabilidad
+ggplot(datos, aes(x = x, y = densidad, color = valor)) +
+  geom_line(linewidth = 1) +
+  labs(title = "Densidad cambiando alfa", x = "x", y = "f(x)") +
+  theme_minimal()
+
+# funcion de distribucion
+ggplot(datos, aes(x = x, y = acumulada, color = valor)) +
+  geom_line(linewidth = 1) +
+  labs(title = "Distribucion acumulada cambiando alfa", x = "x", y = "F(x)") +
+  theme_minimal()
+```
+
+- Si alfa es menor que 1, la curva empieza muy alta y baja rápido.
+- Si alfa es 1, es la exponencial.
+- Si alfa es mayor que 1, aparece una montañita. Con alfa = 5 es alta y angosta.
+
+### Gráficas cambiando lambda, con alfa = 2
+
+```{r}
+eje <- seq(0.05, 4, length.out = 300)
+datos <- data.frame()
+
+for (v in c(0.5, 1, 2)) {
+  datos <- rbind(datos, data.frame(
+    x = eje,
+    densidad = dweibull(eje, shape = 2, scale = 1 / v),
+    acumulada = pweibull(eje, shape = 2, scale = 1 / v),
+    valor = paste("lambda =", v)
+  ))
+}
+
+# funcion de probabilidad
+ggplot(datos, aes(x = x, y = densidad, color = valor)) +
+  geom_line(linewidth = 1) +
+  labs(title = "Densidad cambiando lambda", x = "x", y = "f(x)") +
+  theme_minimal()
+
+# funcion de distribucion
+ggplot(datos, aes(x = x, y = acumulada, color = valor)) +
+  geom_line(linewidth = 1) +
+  labs(title = "Distribucion acumulada cambiando lambda", x = "x", y = "F(x)") +
+  theme_minimal()
+```
+
+Si lambda es grande, la curva se aprieta hacia el 0 . Si es chica, se estira hacia la derecha.
+
+### Ejemplo con valores simulados
+
+Supongamos que el tiempo de vida (en semanas) de un insecto es Weibull con $\alpha = 2$ y $\lambda = 0.5$. Calculamos primero las características:
+
+```{r}
+forma <- 2
+tasa <- 0.5
+escala <- 1 / tasa     # lo que pide R
+
+med <- escala * gamma(1 + 1/forma)
+vari <- escala^2 * (gamma(1 + 2/forma) - gamma(1 + 1/forma)^2)
+moda <- escala * ((forma - 1) / forma)^(1/forma)
+cv <- sqrt(vari) / med
+
+cat("media:", med, "\n")
+cat("varianza:", vari, "\n")
+cat("moda:", moda, "\n")
+cat("coeficiente de variacion:", cv, "\n")
+
+# probabilidad de que viva menos de 2 semanas
+cat("P(X <= 2):", pweibull(2, shape = forma, scale = escala), "\n")
+```
+
+Ahora inventamos (simulamos) 10000 insectos y vemos si se parece:
+
+```{r}
+vida <- rweibull(10000, shape = forma, scale = escala)
+
+tabla <- data.frame(
+  medida = c("media", "varianza", "cv", "prob menor a 2"),
+  simulado = c(mean(vida), var(vida), sd(vida) / mean(vida), mean(vida <= 2)),
+  teorico = c(med, vari, cv, pweibull(2, shape = forma, scale = escala))
+)
+kable(tabla, digits = 4)
+
+ggplot() +
+  geom_histogram(data = data.frame(x = vida), aes(x = x, y = after_stat(density)),
+                 bins = 40, fill = "lightblue", color = "black") +
+  stat_function(fun = dweibull, args = list(shape = forma, scale = escala), color = "red", linewidth = 1) +
+  labs(title = "Vida de 10000 insectos simulados", x = "x", y = "densidad") +
+  theme_minimal()
+```
+
+La moda no la puse en la tabla porque en datos continuos casi no se repiten valores; se ve en la gráfica como la parte más alta, cerca de 1.4.
+
+### Teorema Central del Límite
+
+Si tomo el grupo de $n$ insectos , saco su promedio, y repito eso 1000 veces, los promedios forman una campana. Esa campana tiene media $\mu$ y varianza $\sigma^2/n$.
+
+```{r}
+tams <- c(2, 5, 30, 100)
+datos <- data.frame()
+curva <- data.frame()
+tabla <- data.frame()
+
+for (n in tams) {
+  medias <- replicate(1000, mean(rweibull(n, shape = forma, scale = escala)))    # muchas medias
+  desv <- sqrt((vari) / n)                   # desviacion teorica de la media
+  eje <- seq(min(medias), max(medias), length.out = 200)
+
+  datos <- rbind(datos, data.frame(n = n, x = medias))
+  curva <- rbind(curva, data.frame(n = n, x = eje, y = dnorm(eje, med, desv)))
+  tabla <- rbind(tabla, data.frame(n = n, media = mean(medias), mediateorica = med,
+                                   varianza = var(medias), varteorica = desv^2))
+}
+
+kable(tabla, digits = 4)
+
+ggplot(datos, aes(x = x)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "lightblue", color = "black") +
+  geom_line(data = curva, aes(x = x, y = y), color = "red", linewidth = 1) +
+  facet_wrap(~n, scales = "free") +
+  labs(title = "Teorema Central del Limite (el numero de arriba es n)", x = "media muestral", y = "densidad") +
+  theme_minimal()
+```
+
+ Con n = 30 y 100  por la figura  sí se cumple el teorema.
+
+Referencia: Rincón, L. (2014). *Introducción a la Probabilidad*. Facultad de Ciencias, UNAM.
